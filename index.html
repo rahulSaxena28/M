@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cute Pixel Portrait</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:radial-gradient(circle at 50% 40%,#2a2a2a,#050505 75%);color:#111;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:20px;font-family:"Cormorant Garamond","Didot",Georgia,serif;overflow:hidden}
+.card{position:relative;background:#fff;padding:14px 14px 44px;width:min(100%,calc((100vh - 150px)*.82),520px);min-width:min(100%,270px);box-shadow:0 30px 70px #000,0 0 50px #ffffff1f;animation:float 7s ease-in-out infinite}
+.card::before{content:"";position:absolute;width:90px;height:26px;top:-12px;left:50%;background:#ffffffa8;transform:translateX(-50%) rotate(-3deg);box-shadow:0 1px 4px #0004;z-index:1}
+canvas{display:block;width:100%;aspect-ratio:1;background:#fff}
+p{font-style:italic;text-align:center;font-size:clamp(20px,5vw,28px);padding:14px 4px 18px;letter-spacing:.06em}
+button{background:none;border:0;border-bottom:1px solid #777;color:#ddd;font:italic 17px Georgia,serif;letter-spacing:.3em;cursor:pointer;padding:4px}
+@keyframes float{0%,100%{transform:translateY(0) rotate(-1.2deg)}50%{transform:translateY(-10px) rotate(.8deg)}}
+@media (prefers-reduced-motion:reduce){.card{animation:none}}
+</style></head><body>
+<div class="card"><canvas id="c" width="800" height="800" role="img" aria-label="Black and white portrait formed from drifting dots into a soft drawing and photo"></canvas></div>
+
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d');
+const load=src=>{const i=new Image();i.src=src;return i};
+const photo=load('photo.jpg'),ink=load('sketch.jpg');
+const ease=u=>{u=Math.min(Math.max(u,0),1);return u*u*(3-2*u)};
+let dots=[],start=null;
+// petals stay toward the sides so the face stays clear
+const petals=Array.from({length:22},(_,i)=>({x:i%2?30+Math.random()*170:600+Math.random()*170,y:Math.random()*900,v:30+Math.random()*40,p:Math.random()*7,w:Math.random()*.8-.4,s:7+Math.random()*9}));
+function show2(z){x.drawImage(photo,400-400*z,360-360*z,800*z,800*z)}
+function build(){
+  const N=110,o=document.createElement('canvas');o.width=o.height=N;
+  const q=o.getContext('2d');q.drawImage(ink,0,0,N,N);
+  const d=q.getImageData(0,0,N,N).data,S=800/N;
+  for(let i=0;i<N*N;i++){const k=1-d[i*4]/255;if(k<.08)continue;
+    const tx=(i%N+.5)*S,ty=((i/N|0)+.5)*S,a=Math.random()*7,r=180+Math.random()*380;
+    dots.push({tx,ty,sx:400+Math.cos(a)*r,sy:400+Math.sin(a)*r,r:Math.sqrt(k)*S*.64,d:Math.random()*1.4+ty/800*.8})}
+}
+function sparkle(px,py,s,al){if(al<=0)return;x.globalAlpha=al;x.fillStyle='#fff';x.strokeStyle='#555';x.lineWidth=1.2;x.beginPath();x.moveTo(px,py-s);x.quadraticCurveTo(px,py,px+s,py);x.quadraticCurveTo(px,py,px,py+s);x.quadraticCurveTo(px,py,px-s,py);x.quadraticCurveTo(px,py,px,py-s);x.fill();x.stroke();x.globalAlpha=1}
+function show(img,al,z){x.globalAlpha=al;x.drawImage(img,400-400*z,360-360*z,800*z,800*z);x.globalAlpha=1}
+function frame(t){
+  x.fillStyle='#fff';x.fillRect(0,0,800,800);
+  const reveal=ease((t-4.6)/1.6);
+  if(reveal<1){x.fillStyle='#111';x.globalAlpha=1-reveal;
+    for(const k of dots){const u=ease((t-k.d)/2.4),sw=(1-u)*2.5,dx=k.sx-400,dy=k.sy-400,cs=Math.cos(sw),sn=Math.sin(sw);
+      const px=(400+dx*cs-dy*sn)*(1-u)+k.tx*u,py=(400+dx*sn+dy*cs)*(1-u)+k.ty*u;
+      x.beginPath();x.arc(px,py,k.r*(.45+.55*u),0,7);x.fill()}
+    x.globalAlpha=1}
+  if(t<4.6)return;
+  const u=t-4.6,z=1+.08*(1-Math.cos(u*.35));
+  // drawing and photo take turns, slowly
+  const m=ease((u-3.5)/2.5);
+  show(ink,reveal*(1-m),z);show(photo,m,z);
+  const on=ease((u-5)/2);
+  if(on>0){
+    // breathing dreamy glow
+    x.save();x.globalCompositeOperation='screen';x.globalAlpha=on*(.14+.12*Math.sin(u*1.3));x.filter='blur(14px)';show2(z);x.restore();
+    // slow light sweep
+    const sw=((u-5)%7)/3.5;
+    if(sw<1){const px=-500+sw*1800,g=x.createLinearGradient(px-220,0,px+220,220);
+      g.addColorStop(0,'rgba(255,255,255,0)');g.addColorStop(.5,`rgba(255,255,255,${.28*on})`);g.addColorStop(1,'rgba(255,255,255,0)');
+      x.fillStyle=g;x.fillRect(0,0,800,800)}
+    // falling petals
+    petals.forEach(p=>{const y=((p.y+u*p.v)%900)-50,px=p.x+Math.sin(u*.8+p.p)*45;
+      x.save();x.translate(px,y);x.rotate(u*p.w+p.p);x.scale(1,.35+.65*Math.abs(Math.sin(u*1.4+p.p)));
+      x.globalAlpha=on*.85;x.fillStyle='#fff';x.beginPath();x.moveTo(0,-p.s);x.bezierCurveTo(p.s,-p.s*.6,p.s*.7,p.s*.7,0,p.s);x.bezierCurveTo(-p.s*.7,p.s*.7,-p.s,-p.s*.6,0,-p.s);x.fill();x.restore()});
+  }
+  [[90,120,20],[690,170,28],[130,610,14],[710,560,18],[610,70,11],[70,360,10]].forEach(([a,b,s],i)=>sparkle(a,b+Math.sin(u+i)*8,s,Math.sin(u*1.4+i*2)*reveal));
+}
+function loop(now){if(start===null)start=now;frame((now-start)/1000);requestAnimationFrame(loop)}
+Promise.all([photo.decode(),ink.decode()]).then(()=>{build();
+  const still=matchMedia('(prefers-reduced-motion: reduce)').matches;let on=!still;
+  if(still)show(ink,1,1);else requestAnimationFrame(loop);
+  c.onclick=()=>{start=null;if(!on){on=true;requestAnimationFrame(loop)}};
+});
+</script></body></html>
